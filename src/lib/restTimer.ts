@@ -1,4 +1,5 @@
 import { beep, unlockAudio } from './sound'
+import { readRestTimerRaw, writeRestTimerRaw } from './storage'
 import { keepScreenOn } from './wakeLock'
 
 /**
@@ -28,8 +29,21 @@ let releaseScreen: (() => void) | null = null
 const LATE_BEEP_LIMIT_MS = 60_000
 
 function setState(next: RestTimerState): void {
+  // 作動中だけ終了時刻を保存する（アプリが再読み込みされても続きから表示するため）
+  if (next.status !== state.status || next.endAt !== state.endAt) {
+    writeRestTimerRaw(
+      next.status === 'running'
+        ? JSON.stringify({ endAt: next.endAt, duration: next.duration })
+        : null,
+    )
+  }
   state = next
   listeners.forEach((listener) => listener())
+}
+
+function startTicking(): void {
+  if (interval === undefined) interval = window.setInterval(tick, 250)
+  releaseScreen ??= keepScreenOn()
 }
 
 function stopTicking(): void {
@@ -70,8 +84,7 @@ export function startRestTimer(seconds: number): void {
   unlockAudio()
   const now = Date.now()
   setState({ status: 'running', endAt: now + seconds * 1000, duration: seconds, now })
-  if (interval === undefined) interval = window.setInterval(tick, 250)
-  releaseScreen ??= keepScreenOn()
+  startTicking()
 }
 
 /** 残り時間を増やす（減らすときは負の値） */
@@ -86,6 +99,35 @@ export function stopRestTimer(): void {
   stopTicking()
   setState({ status: 'idle', endAt: 0, duration: 0, now: Date.now() })
 }
+
+/**
+ * 再読み込み前に動いていたタイマーを復元する。
+ * 終了時刻を過ぎていたら終了表示にする（音は鳴らさない。再読み込み後はタップするまで音を出せないため）。
+ */
+function restore(): void {
+  const raw = readRestTimerRaw()
+  if (!raw) return
+  try {
+    const saved = JSON.parse(raw) as { endAt?: unknown; duration?: unknown }
+    const endAt = Number(saved.endAt)
+    const duration = Number(saved.duration)
+    const now = Date.now()
+    if (!Number.isFinite(endAt) || !Number.isFinite(duration) || duration <= 0) throw new Error()
+    if (endAt > now) {
+      state = { status: 'running', endAt, duration, now }
+      startTicking()
+    } else if (now - endAt < 10 * 60_000) {
+      state = { status: 'finished', endAt, duration, now }
+      writeRestTimerRaw(null)
+    } else {
+      writeRestTimerRaw(null)
+    }
+  } catch {
+    writeRestTimerRaw(null)
+  }
+}
+
+if (typeof window !== 'undefined') restore()
 
 if (typeof document !== 'undefined') {
   // 画面に戻ったらすぐ残り時間を更新する

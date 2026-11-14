@@ -136,6 +136,17 @@ function normalizeSession(input: unknown): WorkoutSession | null {
   }
 }
 
+/**
+ * 入力途中の記録（下書き）を検証する。
+ * 日付が空・不正でも入力内容は捨てず、日付だけ空にして返す（保存時に入力し直してもらう）。
+ */
+export function normalizeDraftSession(input: unknown): WorkoutSession | null {
+  if (!isObject(input)) return null
+  const valid = isValidISODate(input.date)
+  const session = normalizeSession(valid ? input : { ...input, date: todayISO() })
+  return session && !valid ? { ...session, date: '' } : session
+}
+
 function normalizeRoutine(input: unknown): Routine | null {
   if (!isObject(input)) return null
   const name = str(input.name).trim()

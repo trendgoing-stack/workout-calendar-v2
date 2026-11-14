@@ -11,7 +11,7 @@ import { APP_CONFIG } from '../config/app'
  */
 
 /** β 版が書き込むキー（プレフィックスの後ろの部分） */
-type OwnKey = 'data' | 'backup-v1'
+type OwnKey = 'data' | 'backup-v1' | 'draft' | 'rest-timer'
 
 function ownKey(key: OwnKey): string {
   const full = `${APP_CONFIG.storagePrefix}${key}`
@@ -55,6 +55,65 @@ export function writeBackupV1Raw(json: string): void {
 
 export function readBackupV1Raw(): string | null {
   return storage()?.getItem(ownKey('backup-v1')) ?? null
+}
+
+export function removeBackupV1(): void {
+  storage()?.removeItem(ownKey('backup-v1'))
+}
+
+/**
+ * 入力途中の記録（下書き）。アプリが再読み込みされても復元できるように保存する。
+ * 保存に失敗しても入力は続けられるので、例外は投げない。
+ */
+export function readDraftRaw(): string | null {
+  try {
+    return storage()?.getItem(ownKey('draft')) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeDraftRaw(json: string): void {
+  try {
+    storage()?.setItem(ownKey('draft'), json)
+  } catch {
+    // 容量超過など。下書きが残らないだけで、入力は続けられる
+  }
+}
+
+export function removeDraft(): void {
+  try {
+    storage()?.removeItem(ownKey('draft'))
+  } catch {
+    // 何もしない
+  }
+}
+
+/** 作動中の休憩タイマー（終了時刻など）。再読み込み後に続きから表示するため */
+export function readRestTimerRaw(): string | null {
+  try {
+    return storage()?.getItem(ownKey('rest-timer')) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeRestTimerRaw(json: string | null): void {
+  try {
+    if (json === null) storage()?.removeItem(ownKey('rest-timer'))
+    else storage()?.setItem(ownKey('rest-timer'), json)
+  } catch {
+    // 何もしない
+  }
+}
+
+/** β 版が保存したものをすべて消す（「全データを削除」用）。旧アプリのキーには触れない */
+export function removeAllOwn(): void {
+  const s = storage()
+  if (!s) return
+  for (const key of ['data', 'backup-v1', 'draft', 'rest-timer'] as const) {
+    s.removeItem(ownKey(key))
+  }
 }
 
 /** 旧アプリのデータ（読み取り専用）。同じブラウザに無ければ null */

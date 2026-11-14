@@ -8,6 +8,7 @@ import type { Exercise, RecordType } from '../types'
  * - イラストは public/exercises/<id>.svg に置く（PNG / WebP にするなら image で指定）
  * - 追加・変更したら package.json の version を上げる（Service Worker のキャッシュが更新される）
  * - bodyPart は部位タグの id（src/lib/constants.ts の DEFAULT_MUSCLE_GROUPS）
+ * - kana には別名の読みも空白区切りで入れてよい（検索専用。名前照合には使わない）
  * - aliases は旧データの名前照合と検索に使う。別の種目と取り違えそうな表記は入れない
  */
 
@@ -51,7 +52,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'wide-push-up',
       name: 'ワイドプッシュアップ',
-      kana: 'わいどぷっしゅあっぷ',
+      kana: 'わいどぷっしゅあっぷ わいどうでたてふせ てはばひろめうでたて',
       aliases: ['ワイド腕立て', 'ワイド腕立て伏せ', '手幅広め腕立て'],
       recordType: 'reps',
       hint: '手幅を広げて胸の外側を狙う',
@@ -59,7 +60,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'decline-push-up',
       name: 'デクラインプッシュアップ',
-      kana: 'でくらいんぷっしゅあっぷ',
+      kana: 'でくらいんぷっしゅあっぷ あしあげうでたて でくらいんうでたて あしあげぷっしゅあっぷ',
       aliases: ['足上げ腕立て', 'デクライン腕立て', '足上げプッシュアップ'],
       recordType: 'reps',
       hint: '足を椅子に乗せて胸上部を狙う',
@@ -85,7 +86,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'one-arm-dumbbell-row',
       name: 'ワンハンドダンベルロウ',
-      kana: 'わんはんどだんべるろう',
+      kana: 'わんはんどだんべるろう かたてろう わんあーむろう ろーいんぐ',
       aliases: ['ワンハンドロウ', 'ワンアームロウ', 'ワンアームダンベルロウ', '片手ロウ', 'ダンベルロウ', 'ワンハンドローイング'],
       recordType: 'weightReps',
       unilateral: true,
@@ -110,7 +111,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'back-extension',
       name: 'バックエクステンション',
-      kana: 'ばっくえくすてんしょん',
+      kana: 'ばっくえくすてんしょん はいきん はいきんうんどう',
       aliases: ['背筋', '背筋運動', 'ハイパーエクステンション'],
       recordType: 'reps',
       allowOptionalWeight: true,
@@ -119,7 +120,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'superman',
       name: 'スーパーマン',
-      kana: 'すーぱーまん',
+      kana: 'すーぱーまん たいそう',
       aliases: ['スーパーマン体操'],
       recordType: 'reps',
       hint: 'うつ伏せで手足を同時に上げる',
@@ -160,7 +161,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'pike-push-up',
       name: 'パイクプッシュアップ',
-      kana: 'ぱいくぷっしゅあっぷ',
+      kana: 'ぱいくぷっしゅあっぷ ぱいくうでたて',
       aliases: ['パイク腕立て'],
       recordType: 'reps',
       hint: 'お尻を高くした腕立て。自重で肩を鍛える',
@@ -186,7 +187,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'narrow-push-up',
       name: 'ナロープッシュアップ',
-      kana: 'なろーぷっしゅあっぷ',
+      kana: 'なろーぷっしゅあっぷ なろーうでたて てはばせまめうでたて',
       aliases: ['ナロー腕立て', '手幅狭め腕立て'],
       recordType: 'reps',
       hint: '手幅を狭くして三頭筋',
@@ -194,7 +195,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'bench-dips',
       name: 'ベンチディップス',
-      kana: 'べんちでぃっぷす',
+      kana: 'べんちでぃっぷす いすでぃっぷす ちぇあでぃっぷす りばーすでぃっぷす',
       aliases: ['リバースディップス', '椅子ディップス', 'チェアディップス'],
       recordType: 'reps',
       allowOptionalWeight: true,
@@ -222,7 +223,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'ab-roller-knee',
       name: 'アブローラー（膝コロ）',
-      kana: 'あぶろーらー ひざころ',
+      kana: 'あぶろーらー ひざころ ふっきんろーらー',
       aliases: ['膝コロ', 'アブローラー', '腹筋ローラー'],
       recordType: 'reps',
       hint: '膝をついて転がす。まずはここから',
@@ -238,7 +239,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'crunch',
       name: 'クランチ',
-      kana: 'くらんち',
+      kana: 'くらんち ふっきん',
       recordType: 'reps',
       allowOptionalWeight: true,
       hint: '腹筋上部',
@@ -246,7 +247,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'leg-raise',
       name: 'レッグレイズ',
-      kana: 'れっぐれいず',
+      kana: 'れっぐれいず あしあげふっきん',
       aliases: ['足上げ腹筋'],
       recordType: 'reps',
       hint: '腹筋下部',
@@ -273,7 +274,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'squat',
       name: 'スクワット',
-      kana: 'すくわっと',
+      kana: 'すくわっと じじゅうすくわっと えあすくわっと',
       aliases: ['自重スクワット', 'エアスクワット'],
       recordType: 'reps',
       hint: '脚全体の基本',
@@ -326,7 +327,7 @@ export const MASTER_EXERCISES: Exercise[] = [
     {
       id: 'calf-raise',
       name: 'カーフレイズ',
-      kana: 'かーふれいず',
+      kana: 'かーふれいず かかとあげ',
       aliases: ['かかと上げ'],
       recordType: 'reps',
       allowOptionalWeight: true,

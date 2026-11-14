@@ -40,7 +40,8 @@
 - **記録** — 種目を一覧から選び、記録タイプに合った欄（重量・回数・秒数）に入力します。1セット目には前回の値が入り、「セットを追加」で直前のセットがコピーされます。種目ごとに回数・ボリューム・秒数の合計が表示されます
 - **タイマー** — 記録入力画面の下の休憩タイマー（1:00〜3:00、終わると音でお知らせ）と、秒数の種目（プランクなど）で計った時間をそのまま記録できるストップウォッチ。タイマー作動中は画面が消えにくくなります（iPhone では画面ロック中やアプリを切り替えている間は音が鳴りません。マナーモード中も鳴らないことがあります）
 - **統計** — 部位ごとのトレーニング頻度（週別・月別）や、種目ごとの推移（最大重量・最大回数・最長秒数）をグラフで確認できます
-- **ルーティン** — よく行うメニューを保存しておけば、ワンタップでその日の記録として登録できます
+- **ルーティン** — よく行うメニューを保存しておけば、その内容を入れた入力画面をワンタップで開けます。回数や重量を確認・入力して保存します
+- **入力途中の保護** — 入力途中の記録は自動で下書き保存され、アプリが閉じたり再読み込みされたりしても、次に開いたときに復元されます。入力途中で画面を閉じようとすると確認が出ます
 - **設定** — 部位の色や名前の変更、重量の単位（kg / lb）の切り替え、カスタム種目の管理、データのバックアップができます
 
 ## iPhoneで使う
@@ -78,9 +79,10 @@ npm ci
 npm run dev     # http://localhost:5173/workout-calendar-v2/
 npm run build   # tsc + vite build（dist/ に出力。sw.js も生成）
 npm run lint
+npm test        # 移行・検証・検索などのテスト（tests/、追加ライブラリなし）
 ```
 
-`main` に push すると GitHub Actions でビルドされ、GitHub Pages に公開されます（`.github/workflows/deploy.yml`）。
+`main` に push すると GitHub Actions でテストとビルドが行われ、GitHub Pages に公開されます（`.github/workflows/deploy.yml`）。
 iPhone実機では HTTPS でないと Service Worker が動かないため、実機確認は GitHub Pages に push して行います。
 
 ### リポジトリ固有の値
@@ -90,7 +92,7 @@ iPhone実機では HTTPS でないと Service Worker が動かないため、実
 `manifest.webmanifest` と `index.html` のアプリ名はビルド時にここから生成されます。
 
 localStorage の読み書きは [`src/lib/storage.ts`](src/lib/storage.ts) だけで行います（lint で強制）。
-β版が書き込むのは `workout-calendar-beta:` で始まるキーだけで、旧アプリのキー `workout-calendar:data` は読み取り専用です。
+β版が書き込むのは `workout-calendar-beta:` で始まるキー（`data`＝記録、`backup-v1`＝移行前のデータ、`draft`＝入力途中の下書き、`rest-timer`＝作動中の休憩タイマー）だけで、旧アプリのキー `workout-calendar:data` は読み取り専用です。
 
 ### 種目の追加
 

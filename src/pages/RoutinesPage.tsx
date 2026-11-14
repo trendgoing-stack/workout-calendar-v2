@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import type { ISODate, Routine } from '../types'
+import type { ISODate, Routine, WorkoutSession } from '../types'
 import { useApp } from '../store/useApp'
-import { formatFullDateLabel, todayISO } from '../lib/date'
+import { todayISO } from '../lib/date'
 import { sessionFromRoutine } from '../lib/factories'
 import { lastRecordOf } from '../lib/selectors'
 import { entryDisplayName } from '../lib/exerciseCatalog'
@@ -9,25 +9,23 @@ import { formatSet } from '../lib/format'
 import { MuscleTag } from '../components/MuscleTag'
 import { resolveGroup } from '../lib/colors'
 import { RoutineEditor } from '../components/RoutineEditor'
+import { SessionEditor } from '../components/SessionEditor'
 import { Sheet } from '../components/Sheet'
 
 export function RoutinesPage() {
-  const { routines, groupMap, settings, sessions, exerciseById, saveSession } = useApp()
+  const { routines, groupMap, settings, sessions, exerciseById } = useApp()
   const [editor, setEditor] = useState<{ routine: Routine | null; key: string } | null>(
     null,
   )
   const [applying, setApplying] = useState<Routine | null>(null)
   const [applyDate, setApplyDate] = useState<ISODate>(todayISO)
-  const [applied, setApplied] = useState<string | null>(null)
+  /** ルーティンから作った記録（未保存）。記録入力画面で確認・入力してから保存する */
+  const [recording, setRecording] = useState<WorkoutSession | null>(null)
 
-  const handleApply = async () => {
+  const handleApply = () => {
     if (!applying) return
-    await saveSession(
-      sessionFromRoutine(applying, applyDate, (id) => lastRecordOf(sessions, id)),
-    )
-    setApplied(`${formatFullDateLabel(applyDate)} に「${applying.name}」を登録しました`)
+    setRecording(sessionFromRoutine(applying, applyDate, (id) => lastRecordOf(sessions, id)))
     setApplying(null)
-    window.setTimeout(() => setApplied(null), 3000)
   }
 
   return (
@@ -40,12 +38,6 @@ export function RoutinesPage() {
           </p>
         </div>
       </header>
-
-      {applied && (
-        <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {applied}
-        </p>
-      )}
 
       {routines.length === 0 ? (
         <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm">
@@ -132,6 +124,17 @@ export function RoutinesPage() {
         />
       )}
 
+      {recording && (
+        <SessionEditor
+          key={recording.id}
+          open
+          date={recording.date}
+          session={null}
+          initialDraft={recording}
+          onClose={() => setRecording(null)}
+        />
+      )}
+
       <Sheet
         open={applying !== null}
         onClose={() => setApplying(null)}
@@ -142,7 +145,7 @@ export function RoutinesPage() {
             onClick={handleApply}
             className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white"
           >
-            この日に登録する
+            入力画面を開く
           </button>
         }
       >
@@ -156,9 +159,8 @@ export function RoutinesPage() {
           />
         </label>
         <p className="mt-3 text-xs text-slate-500">
-          {formatFullDateLabel(applyDate)} の記録として、
-          {applying?.exercises.length ?? 0}種目をまとめて登録します。
-          登録後はカレンダーから内容を編集できます。
+          {applying?.exercises.length ?? 0}種目を入れた入力画面を開きます。
+          回数や重量を確認・入力してから保存してください。
         </p>
       </Sheet>
     </div>

@@ -3,11 +3,11 @@ import type { MuscleGroup, WeekStart, WeightUnit } from '../types'
 import { useApp } from '../store/useApp'
 import { COLOR_PALETTE } from '../lib/constants'
 import { createId } from '../lib/id'
-import { downloadJson } from '../lib/backup'
+import { downloadJson, downloadRawBackup } from '../lib/backup'
 import { planFromJson } from '../lib/dataImport'
 import type { DataPlan } from '../lib/dataImport'
 import type { MigrationReport } from '../lib/migrate'
-import { readLegacyRaw } from '../lib/storage'
+import { readBackupV1Raw, readLegacyRaw, removeBackupV1 } from '../lib/storage'
 import { ConfirmDialog } from '../components/Sheet'
 import { CustomExerciseSection } from '../components/CustomExerciseSection'
 import { DataErrorDialog, MigrationResultDialog } from '../components/MigrationDialogs'
@@ -37,6 +37,15 @@ export function SettingsPage() {
   const [migrationReport, setMigrationReport] = useState<MigrationReport | null>(null)
   // 同じブラウザに旧アプリのデータがあるときだけ「旧アプリのデータを取り込む」を出す
   const [hasLegacy] = useState(() => readLegacyRaw() !== null)
+  // 移行前の旧形式データ（v1 を取り込んだときに端末内へ残したもの）があるか
+  const [hasBackup, setHasBackup] = useState(() => readBackupV1Raw() !== null)
+  const [confirmDeleteBackup, setConfirmDeleteBackup] = useState(false)
+  /** 確認待ちの単位の切り替え */
+  const [pendingUnit, setPendingUnit] = useState<WeightUnit | null>(null)
+  /** 重量の入った記録・ルーティンがあるか（単位を切り替えるときの注意に使う） */
+  const hasWeights = [...sessions, ...routines].some((item) =>
+    item.exercises.some((e) => e.sets.some((s) => s.weight !== undefined)),
+  )
   const [confirmClear, setConfirmClear] = useState(false)
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState<MuscleGroup | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -188,7 +197,12 @@ export function SettingsPage() {
               <button
                 key={unit}
                 type="button"
-                onClick={() => updateSettings({ weightUnit: unit })}
+                onClick={() => {
+                  if (unit === settings.weightUnit) return
+                  // 数値は換算しないので、重量の記録があるときは確認する
+                  if (hasWeights) setPendingUnit(unit)
+                  else void updateSettings({ weightUnit: unit })
+                }}
                 className={`rounded-md px-3 py-1 font-medium ${
                   settings.weightUnit === unit
                     ? 'bg-white text-indigo-600 shadow-sm'
@@ -271,6 +285,35 @@ export function SettingsPage() {
             </button>
           )}
 
+          {hasBackup && (
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <p className="mb-2 text-xs leading-relaxed text-slate-500">
+                旧形式のデータを取り込んだときの、移行前のデータがこの端末に残っています。
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const raw = readBackupV1Raw()
+                    if (raw === null) return
+                    downloadRawBackup(raw)
+                    notify('移行前のデータをダウンロードしました')
+                  }}
+                  className="flex-1 rounded-lg bg-white py-2 text-xs font-medium text-slate-700"
+                >
+                  ダウンロード
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteBackup(true)}
+                  className="flex-1 rounded-lg bg-white py-2 text-xs font-medium text-red-500"
+                >
+                  削除
+                </button>
+              </div>
+            </div>
+          )}
+
           {sessions.length === 0 && (
             <button
               type="button"
@@ -345,6 +388,7 @@ export function SettingsPage() {
           if (!pending) return
           const ok = await applyPlan(pending.plan)
           if (!ok) return
+          setHasBackup(readBackupV1Raw() !== null)
           if (pending.plan.migratedFrom) setMigrationReport(pending.plan.migratedFrom.report)
           else notify('インポートしました')
         }}
@@ -367,14 +411,48 @@ export function SettingsPage() {
       )}
 
       <ConfirmDialog
+        open={pendingUnit !== null}
+        title={`重量の単位を ${pendingUnit ?? ''} に変えますか？`}
+        message={
+          <>
+            変わるのは単位の表示だけで、記録済みの数値は換算されません（例：60kg は 60lb
+            と表示されます）。入力できる範囲は kg が 0.5〜300、lb が 1〜660 です。
+          </>
+        }
+        confirmLabel="変更する"
+        onConfirm={async () => {
+          const unit = pendingUnit
+          setPendingUnit(null)
+          if (unit) await updateSettings({ weightUnit: unit })
+        }}
+        onCancel={() => setPendingUnit(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteBackup}
+        title="移行前のデータを削除しますか？"
+        message="端末に残している旧形式のデータを消します。現在の記録と、旧アプリのデータには影響しません。"
+        confirmLabel="削除する"
+        destructive
+        onConfirm={() => {
+          setConfirmDeleteBackup(false)
+          removeBackupV1()
+          setHasBackup(false)
+          notify('移行前のデータを削除しました')
+        }}
+        onCancel={() => setConfirmDeleteBackup(false)}
+      />
+
+      <ConfirmDialog
         open={confirmClear}
         title="全データを削除しますか？"
-        message="記録・ルーティン・設定がすべて消えます。元に戻せません。"
+        message="記録・ルーティン・カスタム種目・設定と、移行前のデータがすべて消えます。元に戻せません。"
         confirmLabel="削除する"
         destructive
         onConfirm={async () => {
           setConfirmClear(false)
           await clearAll()
+          setHasBackup(false)
           notify('全データを削除しました')
         }}
         onCancel={() => setConfirmClear(false)}

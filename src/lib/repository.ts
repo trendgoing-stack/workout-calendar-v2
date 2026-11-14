@@ -1,7 +1,7 @@
 import type { AppData, Exercise, Routine, Settings, WorkoutSession } from '../types'
 import { nowIso } from './id'
 import { createEmptyAppData, normalizeAppData } from './normalize'
-import { readDataRaw, removeData, writeDataRaw } from './storage'
+import { readDataRaw, removeAllOwn, writeDataRaw } from './storage'
 
 /**
  * データ操作の窓口。
@@ -127,7 +127,7 @@ class LocalStorageRepository implements WorkoutRepository {
   }
 
   async clearAll(): Promise<AppData> {
-    removeData()
+    removeAllOwn()
     return this.read()
   }
 }

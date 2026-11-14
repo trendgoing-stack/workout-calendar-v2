@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import type { ISODate } from '../types'
+import type { ISODate, WorkoutSession } from '../types'
 import { useApp } from '../store/useApp'
-import { formatFullDateLabel } from '../lib/date'
 import { sessionFromRoutine } from '../lib/factories'
 import { lastRecordOf } from '../lib/selectors'
 import { entryDisplayName } from '../lib/exerciseCatalog'
@@ -9,32 +8,35 @@ import { MuscleTag } from './MuscleTag'
 import { resolveGroup } from '../lib/colors'
 import { Sheet } from './Sheet'
 
-/** 日付を選んで、ルーティンをその日の記録として一括登録するシート */
+/**
+ * 日付とルーティンを選ぶシート。
+ * 選ぶと、ルーティンの内容を入れた記録（未保存）を onPick に渡す。
+ * 呼び出し側が記録入力画面を開き、内容を確認・入力してから保存する。
+ */
 export function RoutinePicker({
   open,
   date,
+  onPick,
   onClose,
 }: {
   open: boolean
   date: ISODate
+  onPick: (session: WorkoutSession) => void
   onClose: () => void
 }) {
-  const { routines, groupMap, sessions, exerciseById, saveSession } = useApp()
+  const { routines, groupMap, sessions, exerciseById } = useApp()
   const [targetDate, setTargetDate] = useState<ISODate>(date)
 
-  const apply = async (routineId: string) => {
+  const apply = (routineId: string) => {
     const routine = routines.find((r) => r.id === routineId)
     if (!routine) return
-    await saveSession(
-      sessionFromRoutine(routine, targetDate, (id) => lastRecordOf(sessions, id)),
-    )
-    onClose()
+    onPick(sessionFromRoutine(routine, targetDate, (id) => lastRecordOf(sessions, id)))
   }
 
   return (
     <Sheet open={open} onClose={onClose} title="ルーティンから記録">
       <label className="mb-4 block">
-        <span className="mb-1 block text-xs font-medium text-slate-500">登録する日</span>
+        <span className="mb-1 block text-xs font-medium text-slate-500">記録する日</span>
         <input
           type="date"
           value={targetDate}
@@ -42,7 +44,7 @@ export function RoutinePicker({
           className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-indigo-400"
         />
         <span className="mt-1 block text-xs text-slate-400">
-          {formatFullDateLabel(targetDate)} に登録します
+          ルーティンを選ぶと入力画面が開きます。内容を確認して保存してください
         </span>
       </label>
 

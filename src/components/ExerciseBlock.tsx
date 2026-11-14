@@ -24,6 +24,8 @@ export function ExerciseBlock({
   invalid,
   onChange,
   onRemove,
+  onMoveUp,
+  onMoveDown,
   showStopwatch = false,
 }: {
   entry: SessionExercise
@@ -35,6 +37,9 @@ export function ExerciseBlock({
   invalid?: Map<string, SetField[]>
   onChange: (updater: (entry: SessionExercise) => SessionExercise) => void
   onRemove: () => void
+  /** 種目の順番を1つ上／下へ動かす。動かせないとき（先頭・末尾）は渡さない */
+  onMoveUp?: () => void
+  onMoveDown?: () => void
   /** 秒数の種目にストップウォッチを出す（記録入力画面だけ） */
   showStopwatch?: boolean
 }) {
@@ -96,6 +101,32 @@ export function ExerciseBlock({
             </button>
           )}
         </div>
+        {(onMoveUp || onMoveDown) && (
+          <div className="flex">
+            <button
+              type="button"
+              aria-label={`${exercise.name}を上へ`}
+              disabled={!onMoveUp}
+              onClick={onMoveUp}
+              className="rounded-full p-1.5 text-slate-400 disabled:opacity-30"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m18 15-6-6-6 6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-label={`${exercise.name}を下へ`}
+              disabled={!onMoveDown}
+              onClick={onMoveDown}
+              className="rounded-full p-1.5 text-slate-400 disabled:opacity-30"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          </div>
+        )}
         <button
           type="button"
           aria-label={`${exercise.name}を削除`}

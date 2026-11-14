@@ -22,7 +22,9 @@ export function RoutineEditor({
   onClose: () => void
 }) {
   const { muscleGroups, groupMap, exerciseById, settings, saveRoutine, deleteRoutine } = useApp()
-  const [draft, setDraft] = useState<Routine>(() => routine ?? createRoutine())
+  const [initial] = useState<Routine>(() => routine ?? createRoutine())
+  const [draft, setDraft] = useState<Routine>(initial)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
 
@@ -46,6 +48,22 @@ export function RoutineEditor({
 
   const canSave = draft.name.trim().length > 0 && draft.exercises.length > 0
 
+  /** 閉じる（×・背景のタップ・Esc）。変更があれば破棄してよいか確認する */
+  const requestClose = () => {
+    if (draft !== initial) setConfirmDiscard(true)
+    else onClose()
+  }
+
+  const moveExercise = (index: number, delta: number) =>
+    setDraft((prev) => {
+      const next = index + delta
+      if (next < 0 || next >= prev.exercises.length) return prev
+      const exercises = [...prev.exercises]
+      const [item] = exercises.splice(index, 1)
+      exercises.splice(next, 0, item)
+      return { ...prev, exercises }
+    })
+
   const handleSave = async () => {
     if (!canSave) return
     await saveRoutine({
@@ -62,7 +80,7 @@ export function RoutineEditor({
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={requestClose}
       title={routine ? 'ルーティンを編集' : 'ルーティンを作成'}
       footer={
         <div className="flex gap-2">
@@ -115,7 +133,7 @@ export function RoutineEditor({
           セットの値を空欄にしておくと、記録するときに前回の値が入ります。
         </p>
 
-        {draft.exercises.map((entry) => (
+        {draft.exercises.map((entry, index) => (
           <ExerciseBlock
             key={entry.id}
             entry={entry}
@@ -123,6 +141,10 @@ export function RoutineEditor({
             muscleGroups={muscleGroups}
             groupMap={groupMap}
             unit={settings.weightUnit}
+            onMoveUp={index > 0 ? () => moveExercise(index, -1) : undefined}
+            onMoveDown={
+              index < draft.exercises.length - 1 ? () => moveExercise(index, 1) : undefined
+            }
             onChange={(updater) => updateExercise(entry.id, updater)}
             onRemove={() =>
               setDraft((prev) => ({
@@ -149,6 +171,19 @@ export function RoutineEditor({
           onClose={() => setPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="入力内容を破棄しますか？"
+        message="保存していない変更は失われます。"
+        confirmLabel="破棄する"
+        destructive
+        onConfirm={() => {
+          setConfirmDiscard(false)
+          onClose()
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

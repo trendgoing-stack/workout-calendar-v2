@@ -3,6 +3,7 @@ import type { ISODate, WorkoutSession } from '../types'
 import { useApp } from '../store/useApp'
 import { formatFullDateLabel, parseISODate, todayISO } from '../lib/date'
 import { summarize } from '../lib/selectors'
+import { loadDraft } from '../lib/draft'
 import { MonthCalendar } from '../components/MonthCalendar'
 import { SessionCard } from '../components/SessionCard'
 import { SessionEditor } from '../components/SessionEditor'
@@ -14,6 +15,9 @@ interface EditorState {
   session: WorkoutSession | null
   /** 開くたびにエディタを作り直すためのキー */
   key: string
+  /** 未保存の入力内容（復元した下書き、ルーティンから作った記録） */
+  initialDraft?: WorkoutSession
+  notice?: string
 }
 
 export function CalendarPage() {
@@ -23,7 +27,18 @@ export function CalendarPage() {
     const today = parseISODate(todayISO())
     return { year: today.getFullYear(), month: today.getMonth() }
   })
-  const [editor, setEditor] = useState<EditorState | null>(null)
+  // 入力途中の下書きが残っていたら（アプリが再読み込みされた場合など）、入力画面を開いて復元する
+  const [editor, setEditor] = useState<EditorState | null>(() => {
+    const draft = loadDraft()
+    if (!draft) return null
+    return {
+      date: draft.date,
+      session: sessions.find((s) => s.id === draft.id) ?? null,
+      key: `draft-${draft.id}`,
+      initialDraft: draft,
+      notice: '入力途中の内容を復元しました。続きを入力して保存してください。',
+    }
+  })
   const [routineOpen, setRoutineOpen] = useState(false)
 
   const daySessions = sessionsByDate.get(selectedDate) ?? []
@@ -135,6 +150,8 @@ export function CalendarPage() {
           open
           date={editor.date}
           session={editor.session}
+          initialDraft={editor.initialDraft}
+          notice={editor.notice}
           onClose={() => setEditor(null)}
         />
       )}
@@ -143,6 +160,15 @@ export function CalendarPage() {
         <RoutinePicker
           open
           date={selectedDate}
+          onPick={(session) => {
+            setRoutineOpen(false)
+            setEditor({
+              date: session.date,
+              session: null,
+              key: `routine-${session.id}`,
+              initialDraft: session,
+            })
+          }}
           onClose={() => setRoutineOpen(false)}
         />
       )}

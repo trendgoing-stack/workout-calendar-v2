@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Exercise, ISODate, SessionExercise, WorkoutSession } from '../types'
 import { useApp } from '../store/useApp'
 import { createSession, createSessionExercise, routineFromSession } from '../lib/factories'
 import { lastRecordOf } from '../lib/selectors'
+import { isValidISODate } from '../lib/date'
+import { clearDraft, saveDraft } from '../lib/draft'
 import { resolveExercise } from '../lib/exerciseCatalog'
 import { invalidFieldsOf, stripUnusedFields } from '../lib/setValidation'
 import type { SetField } from '../lib/setValidation'
@@ -17,6 +19,13 @@ interface Props {
   date: ISODate
   /** 編集対象。null なら新規作成 */
   session: WorkoutSession | null
+  /**
+   * 入力内容の初期値（復元した下書き、ルーティンから作った記録）。
+   * 渡した場合は、まだ保存していない内容として扱う
+   */
+  initialDraft?: WorkoutSession
+  /** 画面の上に出すお知らせ（「入力途中の内容を復元しました」など） */
+  notice?: string
   onClose: () => void
 }
 
@@ -33,7 +42,7 @@ function cleanSession(session: WorkoutSession): WorkoutSession {
 }
 
 /** トレーニング記録の入力・編集画面 */
-export function SessionEditor({ open, date, session, onClose }: Props) {
+export function SessionEditor({ open, date, session, initialDraft, notice, onClose }: Props) {
   const {
     muscleGroups,
     groupMap,
@@ -47,7 +56,17 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
   } = useApp()
 
   // シートを開くたびに初期値を作り直す（key で再マウントされる想定）
-  const [draft, setDraft] = useState<WorkoutSession>(() => session ?? createSession(date))
+  const [initial] = useState<WorkoutSession>(() => initialDraft ?? session ?? createSession(date))
+  const [draft, setDraft] = useState<WorkoutSession>(initial)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  /** まだ保存していない変更があるか */
+  const dirty = initialDraft !== undefined || draft !== initial
+  const dateInvalid = !isValidISODate(draft.date)
+
+  // 入力途中の内容を自動で保存する（アプリが再読み込みされても復元できるように）
+  useEffect(() => {
+    if (dirty) saveDraft(draft)
+  }, [dirty, draft])
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [saveAsRoutine, setSaveAsRoutine] = useState(false)
   const [routineName, setRoutineName] = useState('')
@@ -102,19 +121,37 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
 
   const handleSave = async () => {
     if (!canSave) return
-    if (invalidByExercise.size > 0) {
+    if (dateInvalid || invalidByExercise.size > 0) {
       setShowErrors(true)
       return
     }
     await saveSession(cleanSession(draft))
+    clearDraft()
     onClose()
   }
 
   const handleDelete = async () => {
     setConfirmDelete(false)
     if (session) await deleteSession(session.id)
+    clearDraft()
     onClose()
   }
+
+  /** 閉じる（×・背景のタップ・Esc）。変更があれば破棄してよいか確認する */
+  const requestClose = () => {
+    if (dirty) setConfirmDiscard(true)
+    else onClose()
+  }
+
+  const moveExercise = (index: number, delta: number) =>
+    setDraft((prev) => {
+      const next = index + delta
+      if (next < 0 || next >= prev.exercises.length) return prev
+      const exercises = [...prev.exercises]
+      const [item] = exercises.splice(index, 1)
+      exercises.splice(next, 0, item)
+      return { ...prev, exercises }
+    })
 
   const handleSaveRoutine = async () => {
     const name = routineName.trim()
@@ -124,19 +161,21 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
     setRoutineName('')
   }
 
-  const errorVisible = showErrors && invalidByExercise.size > 0
+  const errorVisible = showErrors && (dateInvalid || invalidByExercise.size > 0)
 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={requestClose}
       title={session ? '記録を編集' : '記録を追加'}
       footer={
         <div className="space-y-2">
           <RestTimerBar />
           {errorVisible && (
             <p className="text-center text-xs text-red-500">
-              赤枠の欄を入力してください（入力できる範囲を超えている値もあります）
+              {dateInvalid
+                ? '日付を入力してください'
+                : '赤枠の欄を入力してください（入力できる範囲を超えている値もあります）'}
             </p>
           )}
           <div className="flex gap-2">
@@ -162,6 +201,11 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
       }
     >
       <div className="space-y-4">
+        {notice && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
+            {notice}
+          </p>
+        )}
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-500">日付</span>
           <input
@@ -170,11 +214,13 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
             onChange={(e) =>
               setDraft((prev) => ({ ...prev, date: e.target.value as ISODate }))
             }
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-indigo-400"
+            className={`w-full rounded-lg border px-3 py-2 outline-none focus:border-indigo-400 ${
+              showErrors && dateInvalid ? 'border-red-500 ring-1 ring-red-400' : 'border-slate-200'
+            }`}
           />
         </label>
 
-        {draft.exercises.map((entry) => (
+        {draft.exercises.map((entry, index) => (
           <ExerciseBlock
             key={entry.id}
             entry={entry}
@@ -184,6 +230,10 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
             unit={unit}
             invalid={showErrors ? invalidByExercise.get(entry.id) : undefined}
             showStopwatch
+            onMoveUp={index > 0 ? () => moveExercise(index, -1) : undefined}
+            onMoveDown={
+              index < draft.exercises.length - 1 ? () => moveExercise(index, 1) : undefined
+            }
             onChange={(updater) => updateExercise(entry.id, updater)}
             onRemove={() =>
               setDraft((prev) => ({
@@ -265,6 +315,20 @@ export function SessionEditor({ open, date, session, onClose }: Props) {
           onClose={() => setPickerOpen(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="入力内容を破棄しますか？"
+        message="保存していない入力内容は失われます。"
+        confirmLabel="破棄する"
+        destructive
+        onConfirm={() => {
+          setConfirmDiscard(false)
+          clearDraft()
+          onClose()
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
 
       <ConfirmDialog
         open={confirmDelete}
