@@ -82,8 +82,9 @@ npm run lint
 npm test        # 移行・検証・検索などのテスト（tests/、追加ライブラリなし）
 ```
 
-`main` に push すると GitHub Actions でテストとビルドが行われ、GitHub Pages に公開されます（`.github/workflows/deploy.yml`）。
-iPhone実機では HTTPS でないと Service Worker が動かないため、実機確認は GitHub Pages に push して行います。
+`main` に push すると、Cloudflare がビルド（`npm run build:cloudflare`）して https://workout-calendar-v2.trend-going.workers.dev/ に公開します。
+テストは自動では実行されないので、push の前に `npm test` を実行してください。`.github/workflows/deploy.yml` は以前の GitHub Pages 用で、無効にしています。
+iPhone実機では HTTPS でないと Service Worker が動かないため、実機確認は push して公開 URL で行います。
 
 ### リポジトリ固有の値
 

@@ -1,7 +1,7 @@
 # 動作確認チェックリスト（β版）
 
 実機（iPhone、iOS 17 以降の Safari）での確認項目です。Service Worker は HTTPS でしか動かないので、
-GitHub Pages（https://trendgoing-stack.github.io/workout-calendar-v2/）に公開してから確認します。
+公開 URL（https://workout-calendar-v2.trend-going.workers.dev/）で確認します。
 PC のブラウザ（Chrome / Edge / Safari）でも、最低限の操作ができることを確認します。
 
 新しい版を確認するときは、画面上部の「更新があります」をタップしてから始めてください。
