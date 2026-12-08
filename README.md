@@ -3,9 +3,9 @@
 筋トレの記録をカレンダーで管理できるWebアプリの **β版** です。
 鍛えた部位が色分けで表示されるので、「最近どこを鍛えたか」がひと目でわかります。
 
-**▶ β版を開く: https://trendgoing-stack.github.io/workout-calendar-v2/**
+**▶ β版を開く: https://workout-calendar-v2.trend-going.workers.dev/**
 
-（これまでの版は https://trendgoing-stack.github.io/workout-calendar/ でそのまま使えます）
+（これまでの版は https://workout-calendar.trend-going.workers.dev/ でそのまま使えます）
 
 登録やログインは不要です。無料で使えます。
 
