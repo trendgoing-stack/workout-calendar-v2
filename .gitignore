@@ -28,3 +28,6 @@ workout-calendar-dist.zip
 
 # Claude Code のローカル設定
 .claude/
+
+# Cloudflare のローカル作業用
+.wrangler/

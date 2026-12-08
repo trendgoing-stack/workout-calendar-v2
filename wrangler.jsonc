@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers（静的アセットのみ）の設定
+  "name": "workout-calendar-v2",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    // npm run build:cloudflare の出力先を公開する
+    "directory": "./dist"
+  }
+}

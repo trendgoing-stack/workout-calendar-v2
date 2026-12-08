@@ -68,14 +68,14 @@ function serviceWorker(): Plugin {
 }
 
 /** manifest.webmanifest の中身（公開パスやアプリ名は src/config/app.ts から） */
-function buildManifest(): string {
+function buildManifest(basePath: string): string {
   const manifest = {
     id: APP_CONFIG.manifestId,
     name: APP_CONFIG.appName,
     short_name: APP_CONFIG.shortName,
     description: APP_CONFIG.description,
-    start_url: APP_CONFIG.basePath,
-    scope: APP_CONFIG.basePath,
+    start_url: basePath,
+    scope: basePath,
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#f4f5f7',
@@ -99,7 +99,7 @@ function buildManifest(): string {
  * src/config/app.ts の値を、manifest.webmanifest と index.html に反映する。
  * index.html の __APP_NAME__ などを置き換え、manifest はビルド時に生成する（開発中はその場で返す）。
  */
-function appConfig(): Plugin {
+function appConfig(basePath: string): Plugin {
   return {
     name: 'workout-calendar:app-config',
     transformIndexHtml(html) {
@@ -110,26 +110,30 @@ function appConfig(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.url?.split('?')[0] !== `${APP_CONFIG.basePath}manifest.webmanifest`) return next()
+        if (req.url?.split('?')[0] !== `${basePath}manifest.webmanifest`) return next()
         res.setHeader('Content-Type', 'application/manifest+json')
-        res.end(buildManifest())
+        res.end(buildManifest(basePath))
       })
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: buildManifest() })
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: buildManifest(basePath) })
     },
   }
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  // 公開パス（GitHub Pages のリポジトリ名）。src/config/app.ts で設定する
-  base: APP_CONFIG.basePath,
-  define: {
-    __APP_VERSION__: JSON.stringify(APP_VERSION),
-  },
-  plugins: [react(), tailwindcss(), appConfig(), serviceWorker()],
-  server: {
-    host: true, // iPhone から LAN 経由で開けるように
-  },
+export default defineConfig(({ mode }) => {
+  // 公開パス。GitHub Pages は src/config/app.ts の値（/リポジトリ名/）、
+  // Cloudflare はドメイン直下なので "/"（npm run build:cloudflare で指定する）
+  const basePath = mode === 'cloudflare' ? '/' : APP_CONFIG.basePath
+  return {
+    base: basePath,
+    define: {
+      __APP_VERSION__: JSON.stringify(APP_VERSION),
+    },
+    plugins: [react(), tailwindcss(), appConfig(basePath), serviceWorker()],
+    server: {
+      host: true, // iPhone から LAN 経由で開けるように
+    },
+  }
 })

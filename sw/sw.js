@@ -29,7 +29,6 @@ const CACHE_NAME = `${CACHE_PREFIX}${VERSION}-${BUILD_ID}`
 
 /** この Service Worker が担当する範囲のルート URL（例: https://user.github.io/repo/） */
 const ROOT = new URL('./', self.location.href)
-const INDEX_URL = new URL('index.html', ROOT).href
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -37,7 +36,8 @@ self.addEventListener('install', (event) => {
       .open(CACHE_NAME)
       .then((cache) =>
         cache.addAll(
-          ASSETS.map((path) => new Request(new URL(path, ROOT), { cache: 'reload' })),
+          // ページ表示用に、トップページ（./）も取得しておく
+          ['./', ...ASSETS].map((path) => new Request(new URL(path, ROOT), { cache: 'reload' })),
         ),
       ),
   )
@@ -76,10 +76,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME)
-      // ページの表示は常にキャッシュ済みの index.html を返す
+      // ページの表示は常にキャッシュ済みのトップページを返す。
+      // index.html は使わない：Cloudflare は /index.html を / へ転送するため、その応答はページ表示に使えない
       const cached =
         request.mode === 'navigate'
-          ? await cache.match(INDEX_URL)
+          ? await cache.match(ROOT.href)
           : await cache.match(request, { ignoreSearch: true })
       return cached ?? fetch(request)
     })(),

@@ -1,11 +1,12 @@
 {
   "name": "workout-calendar-v2",
   "private": true,
-  "version": "2.0.0-beta.5",
+  "version": "2.0.0-beta.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:cloudflare": "tsc -b && vite build --mode cloudflare",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs"
